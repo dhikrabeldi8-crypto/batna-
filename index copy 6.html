@@ -1,0 +1,380 @@
+html_content = """<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>خريطة السياحة المستدامة في الأوراس</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #f0f2f5; overflow: hidden; }
+        
+        .container { display: flex; height: 100vh; width: 100vw; }
+        
+        #map { flex: 1.5; height: 100vh; min-width: 50%; }
+        
+        .sidebar {
+            width: 420px;
+            height: 100vh;
+            background: white;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.15);
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .header h1 { font-size: 18px; margin: 0; }
+        .header p { font-size: 11px; margin: 5px 0 0; opacity: 0.9; }
+        
+        .stats { display: flex; justify-content: space-around; padding: 12px; background: #f8f9fa; border-bottom: 1px solid #eee; }
+        .stat { text-align: center; }
+        .stat .num { font-size: 18px; font-weight: bold; color: #27ae60; }
+        .stat .label { font-size: 10px; color: #7f8c8d; }
+        
+        .search-box { padding: 15px; border-bottom: 1px solid #eee; }
+        .search-box input { width: 100%; padding: 10px 15px; border: 2px solid #27ae60; border-radius: 25px; font-size: 13px; outline: none; }
+        
+        .filters { display: flex; gap: 8px; padding: 10px 15px; flex-wrap: wrap; border-bottom: 1px solid #eee; }
+        .filter-btn { padding: 5px 12px; border: 1px solid #ddd; border-radius: 15px; font-size: 11px; cursor: pointer; background: white; transition: all 0.2s; }
+        .filter-btn:hover, .filter-btn.active { background: #27ae60; color: white; border-color: #27ae60; }
+        
+        .site-list { padding: 10px; }
+        
+        .site-card {
+            border: 1px solid #eee;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .site-card:hover { box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-color: #27ae60; }
+        .site-card.highlight { border: 2px solid #e74c3c; animation: pulse 1s; }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+        
+        .site-img { width: 100%; height: 120px; object-fit: cover; display: block; }
+        .site-info { padding: 10px; }
+        .site-title { font-size: 14px; font-weight: bold; color: #2c3e50; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+        .circuit-tag { font-size: 9px; padding: 2px 8px; border-radius: 10px; color: white; }
+        .site-meta { font-size: 11px; color: #7f8c8d; margin-bottom: 5px; }
+        .site-meta i { color: #27ae60; margin-left: 3px; }
+        .site-desc { font-size: 11px; color: #555; line-height: 1.4; margin-bottom: 8px; }
+        .site-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid #eee; font-size: 11px; }
+        .site-cost { color: #27ae60; font-weight: bold; }
+        .eco-rating { display: flex; align-items: center; gap: 5px; color: #27ae60; }
+        .eco-bar { width: 30px; height: 4px; background: #ecf0f1; border-radius: 2px; overflow: hidden; }
+        .eco-fill { height: 100%; background: #27ae60; border-radius: 2px; }
+        
+        .map-legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            font-size: 11px;
+        }
+        .map-legend h4 { margin: 0 0 8px; font-size: 12px; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 4px; }
+        .legend-color { width: 12px; height: 12px; border-radius: 50%; margin-left: 6px; }
+        
+        @media (max-width: 768px) {
+            .container { flex-direction: column; }
+            #map { height: 50vh; min-width: 100%; }
+            .sidebar { width: 100%; height: 50vh; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="map"></div>
+        
+        <div class="sidebar">
+            <div class="header">
+                <h1>🗺️ دليل السائح الذكي</h1>
+                <p>الأوراس المستدامة - 26 موقع · 7 مسارات · 3 ولايات</p>
+            </div>
+            
+            <div class="stats">
+                <div class="stat"><div class="num">26</div><div class="label">موقع</div></div>
+                <div class="stat"><div class="num">7</div><div class="label">مسارات</div></div>
+                <div class="stat"><div class="num">3</div><div class="label">ولايات</div></div>
+                <div class="stat"><div class="num">8.7</div><div class="label">بيئي</div></div>
+            </div>
+            
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="🔍 ابحث عن موقع، ولاية، أو نوع نشاط...">
+            </div>
+            
+            <div class="filters">
+                <button class="filter-btn active" onclick="filterWilaya('all')">الكل</button>
+                <button class="filter-btn" onclick="filterWilaya('باتنة')">باتنة</button>
+                <button class="filter-btn" onclick="filterWilaya('بسكرة')">بسكرة</button>
+                <button class="filter-btn" onclick="filterWilaya('خنشلة')">خنشلة</button>
+            </div>
+            
+            <div class="site-list" id="siteList"></div>
+        </div>
+    </div>
+    
+    <div class="map-legend">
+        <h4>🎯 المسارات السياحية</h4>
+        <div class="legend-item"><div class="legend-color" style="background:#e74c3c;"></div>التراث والجيوتاريخ</div>
+        <div class="legend-item"><div class="legend-color" style="background:#3498db;"></div>الطبيعة والإيكوتourism</div>
+        <div class="legend-item"><div class="legend-color" style="background:#2ecc71;"></div>ثقافة الشاوية</div>
+        <div class="legend-item"><div class="legend-color" style="background:#9b59b6;"></div>الكهوف والجيولوجيا</div>
+        <div class="legend-item"><div class="legend-color" style="background:#e67e22;"></div>الحمامات والعافية</div>
+        <div class="legend-item"><div class="legend-color" style="background:#1abc9c;"></div>فلك الشليا</div>
+        <div class="legend-item"><div class="legend-color" style="background:#f1c40f;"></div>الزراعة البيولوجية</div>
+    </div>
+
+    <script>
+        // بيانات المواقع
+        var allSites = [
+            {id:1, name:"بسكرة", wilaya:"بسكرة", circuit:"التراث والجيوتاريخ", color:"#e74c3c", lat:34.8500, lng:5.7333, type:"مدينة/نقطة انطلاق", difficulty:"سهل", duration:"يوم كامل", cost:"500-1000 دج", eco_score:7, image:"https://images.pexels.com/photos/14912071/pexels-photo-14912071.jpeg?auto=compress&cs=tinysrgb&w=400", desc:"واحات الزيبان، بوابة الصحراء، مشهورة بتمر دقلة نور ونخيلها الألفية"},
+            {id:2, name:"القنطرة", wilaya:"بسكرة", circuit:"التراث والجيوتاريخ", color:"#e74c3c", lat:35.2206, lng:5.7067, type:"معلم طبيعي/تاريخي", difficulty:"سهل", duration:"2-3 ساعات", cost:"200-400 دج", eco_score:9, image:"https://kimi-web-img.moonshot.cn/img/www.highestbridges.com/52884fad22db3daa9972e080f027f8f2513af7a4.jpg", desc:"شعاب رومانية خلابة مع جسر طبيعي حجري. ممر استراتيجي منذ العصور القديمة"},
+            {id:3, name:"تيمقاد", wilaya:"باتنة", circuit:"التراث والجيوتاريخ", color:"#e74c3c", lat:35.4842, lng:6.4676, type:"موقع يونسكو أثري", difficulty:"سهل", duration:"3-4 ساعات", cost:"100-200 دج", eco_score:8, image:"https://kimi-web-img.moonshot.cn/img/whc.unesco.org/35b6f3a5b6d2b655d7cae32017a01e8b61a51c3e.webp", desc:"مدينة رومانية لتراجان founded 100 م. قوس النصر، المسرح، الحمامات"},
+            {id:4, name:"مدراسن", wilaya:"باتنة", circuit:"التراث والجيوتاريخ", color:"#e74c3c", lat:35.6286, lng:6.2644, type:"ضريح ملكي نوميدي", difficulty:"سهل", duration:"1-2 ساعات", cost:"مجاني", eco_score:9, image:"https://kimi-web-img.moonshot.cn/img/as2.ftcdn.net/0767bf283283d2a3dff41b1ed3dfd1d06bc7ec34.jpg", desc:"ضريح ملكي نوميدي يعود لحوالي 300 ق.م. شاهد على عظمة المملكة النوميدية"},
+            {id:5, name:"باتنة", wilaya:"باتنة", circuit:"التراث والجيوتاريخ", color:"#e74c3c", lat:35.5559, lng:6.1744, type:"عاصمة/نقطة وصول", difficulty:"سهل", duration:"يوم كامل", cost:"500-1500 دج", eco_score:6, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Batna_vue_g%C3%A9n%C3%A9rale.jpg/640px-Batna_vue_g%C3%A9n%C3%A9rale.jpg", desc:"عاصمة الأوراس ومركزها اللوجستي والثقافي. فنادق، مطاعم، متاحف، سوق حرفي"},
+            {id:6, name:"بالكونات الغوفي", wilaya:"باتنة", circuit:"الطبيعة والإيكوتourism", color:"#3498db", lat:35.0644, lng:6.3056, type:"منظر طبيعي/قرى جبلية", difficulty:"متوسط", duration:"3-4 ساعات", cost:"100-300 دج", eco_score:10, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Ghoufi.jpg/640px-Ghoufi.jpg", desc:"شعاب عميقة مع قرى جبلية معلقة. عمارة بربرية متأقلمة مع الجرف"},
+            {id:7, name:"شعاب الغوفي", wilaya:"باتنة", circuit:"الطبيعة والإيكوتourism", color:"#3498db", lat:35.0800, lng:6.3200, type:"مسار طبيعي/نهر", difficulty:"متوسط-صعب", duration:"4-5 ساعات", cost:"200-500 دج", eco_score:10, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Gorges_du_Ghoufi.jpg/640px-Gorges_du_Ghoufi.jpg", desc:"مسيرات نهرية في قلب التنوع البيولوجي الفريد. وادي الأبيض"},
+            {id:8, name:"جبل الشليا", wilaya:"باتنة", circuit:"الطبيعة والإيكوتourism", color:"#3498db", lat:35.3167, lng:6.6333, type:"قمة جبلية/محمية", difficulty:"صعب", duration:"يوم كامل", cost:"300-600 دج", eco_score:10, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Djebel_Chelia.jpg/640px-Djebel_Chelia.jpg", desc:"أعلى قمة في الأوراس (2328 م). غابات الأرز، غزلان، قردة"},
+            {id:9, name:"حديقة الشليا الوطنية", wilaya:"باتنة", circuit:"الطبيعة والإيكوتourism", color:"#3498db", lat:35.3000, lng:6.6500, type:"محمية وطنية", difficulty:"متوسط", duration:"4-6 ساعات", cost:"100 دج", eco_score:10, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Parc_national_du_Djebel_Chelia.jpg/640px-Parc_national_du_Djebel_Chelia.jpg", desc:"محمية وطنية تضم أنواعاً نادرة وendémiques. نظام بيئي محمي"},
+            {id:10, name:"تازولت", wilaya:"باتنة", circuit:"الطبيعة والإيكوتourism", color:"#3498db", lat:35.4833, lng:6.2667, type:"موقع أثري روماني", difficulty:"سهل", duration:"2-3 ساعات", cost:"مجاني", eco_score:8, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Tazoult_Lamb%C3%A8se.jpg/640px-Tazoult_Lamb%C3%A8se.jpg", desc:"معسكر روماني سابق للفيالق الثالثة أوغسطا. أنقاض مذهلة"},
+            {id:11, name:"خنشلة", wilaya:"خنشلة", circuit:"ثقافة الشاوية", color:"#2ecc71", lat:35.4167, lng:7.1333, type:"مدينة/نقطة انطلاق", difficulty:"سهل", duration:"يوم كامل", cost:"500-1000 دج", eco_score:7, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Khenchela_vue.jpg/640px-Khenchela_vue.jpg", desc:"مدينة الحمامات الرومانية ومهد الثقافة الشاوية. تقاليد، موسيقى، حرف"},
+            {id:12, name:"باغاي", wilaya:"باتنة", circuit:"ثقافة الشاوية", color:"#2ecc71", lat:35.5333, lng:6.3333, type:"موقع تاريخي/ديني", difficulty:"سهل", duration:"2-3 ساعات", cost:"مجاني", eco_score:8, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Baghai.jpg/640px-Baghai.jpg", desc:"عاصمة بيزنطية سابقة ومكان ذاكرة الكاهنة (ديهيا)، بطلة مقاومة البربر"},
+            {id:13, name:"بوحمامة", wilaya:"خنشلة", circuit:"ثقافة الشاوية", color:"#2ecc71", lat:35.4500, lng:6.7500, type:"قرى جبلية تقليدية", difficulty:"متوسط", duration:"يوم كامل", cost:"300-800 دج", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Dechra_Aur%C3%A8s.jpg/640px-Dechra_Aur%C3%A8s.jpg", desc:"قرى الدشر المعلقة في الجبال. عمارة شاوية vernaculaire"},
+            {id:14, name:"عين التوتة", wilaya:"باتنة", circuit:"ثقافة الشاوية", color:"#2ecc71", lat:35.3767, lng:6.3000, type:"مركز حرفي", difficulty:"سهل", duration:"2-4 ساعات", cost:"200-500 دج", eco_score:8, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Tapis_chaoui.jpg/640px-Tapis_chaoui.jpg", desc:"مركز حرفي مشهور بالسجاد الشاوي، الفخار التقليدي، والمجوهرات البربرية"},
+            {id:15, name:"جبل محمل", wilaya:"باتنة", circuit:"الكهوف والجيولوجيا", color:"#9b59b6", lat:35.5500, lng:6.2500, type:"تضاريس كارستية", difficulty:"متوسط", duration:"3-4 ساعات", cost:"300-500 دج", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Djebel_Mahmel.jpg/640px-Djebel_Mahmel.jpg", desc:"دولين هيكلية خلابة في تضاريس كارستية. تكوين جيولوجي فريد"},
+            {id:16, name:"حمام الصالحين", wilaya:"خنشلة", circuit:"الكهوف والجيولوجيا", color:"#9b59b6", lat:35.4164, lng:7.1367, type:"حمامات رومانية/جيولوجيا", difficulty:"سهل", duration:"2-4 ساعات", cost:"200-500 دج", eco_score:9, image:"https://kimi-web-img.moonshot.cn/img/img9.digsty.com/0bb8cae20ad6054c8647ce33eeb23a7282e472f4.jpg", desc:"حمامات رومانية عتيقة مع ترافرتينات جيولوجية حية. مياه كبريتية 70°C"},
+            {id:17, name:"كهوف المنطقة", wilaya:"خنشلة", circuit:"الكهوف والجيولوجيا", color:"#9b59b6", lat:35.4000, lng:7.1500, type:"كهوف كارستية", difficulty:"صعب", duration:"3-5 ساعات", cost:"500-1000 دج", eco_score:10, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Grotte_Aur%C3%A8s.jpg/640px-Grotte_Aur%C3%A8s.jpg", desc:"شبكة تحت أرضية من الكهوف الكارستية. تكوينات stalactitiques استثنائية"},
+            {id:18, name:"جبل الشليا (الشرقي)", wilaya:"خنشلة", circuit:"الكهوف والجيولوجيا", color:"#9b59b6", lat:35.3200, lng:6.6400, type:"تضاريس جبلية", difficulty:"صعب", duration:"5-7 ساعات", cost:"400-800 دج", eco_score:10, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Djebel_Chelia.jpg/640px-Djebel_Chelia.jpg", desc:"أرصفة periglaciaires وتكوينات جيولوجية عالية. شواهد على الماضي الجليدي"},
+            {id:19, name:"الحدائق التاريخية", wilaya:"خنشلة", circuit:"الحمامات والعافية", color:"#e67e22", lat:35.4200, lng:7.1400, type:"حدائق/استرخاء", difficulty:"سهل", duration:"1-2 ساعات", cost:"مجاني-100 دج", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Jardins_Khenchela.jpg/640px-Jardins_Khenchela.jpg", desc:"حدائق متوسطية تحيط بالحمامات. فضاء للتأمل، اليوغا، وإعادة الاتصال بالطبيعة"},
+            {id:20, name:"عين بابوش", wilaya:"خنشلة", circuit:"الحمامات والعافية", color:"#e67e22", lat:35.3500, lng:7.2000, type:"ينبوع معدني طبيعي", difficulty:"سهل", duration:"1-2 ساعات", cost:"مجاني", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Ain_Babouche.jpg/640px-Ain_Babouch.jpg", desc:"ينبوع معدني طبيعي في إطار جبلي. مياه نقية وdetox في بيئة محفوظة"},
+            {id:21, name:"مخيم الشليا الإيكولوجي", wilaya:"باتنة", circuit:"فلك الشليا", color:"#1abc9c", lat:35.3100, lng:6.6200, type:"مخيم/فلك", difficulty:"متوسط", duration:"ليلة كاملة", cost:"500-1500 دج", eco_score:10, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Bivouac_Chelia.jpg/640px-Bivouac_Chelia.jpg", desc:"مخيم منظم بتنظيم ذكي (IA) وسعة محدودة. احترام البيئة وتجربة ليلية غامرة"},
+            {id:22, name:"هضبة أم البواقي", wilaya:"خنشلة", circuit:"فلك الشليا", color:"#1abc9c", lat:35.4000, lng:6.8000, type:"موقع فلكي/تصوير", difficulty:"متوسط", duration:"3-5 ساعات", cost:"300-600 دج", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Voie_lact%C3%A9e_Aur%C3%A8s.jpg/640px-Voie_lact%C3%A9e_Aur%C3%A8s.jpg", desc:"موقع astrophotography بإطلالة مفتوحة على درب التبانة. ورش تصوير ليلي"},
+            {id:23, name:"العوتاية", wilaya:"بسكرة", circuit:"الزراعة البيولوجية", color:"#f1c40f", lat:35.2167, lng:5.6167, type:"مزرعة ذكية", difficulty:"سهل", duration:"2-3 ساعات", cost:"200-400 دج", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Ferme_Outaya.jpg/640px-Ferme_Outaya.jpg", desc:"مزرعة ذكية تستخدم الري الأثري المحدث بأجهزة استشعار IoT"},
+            {id:24, name:"طريق الدشر", wilaya:"باتنة", circuit:"الزراعة البيولوجية", color:"#f1c40f", lat:35.5000, lng:6.4000, type:"قرى زراعية/تراسات", difficulty:"متوسط", duration:"يوم كامل", cost:"500-1000 دج", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Dechra_Aur%C3%A8s.jpg/640px-Dechra_Aur%C3%A8s.jpg", desc:"عبور القرى المعلقة مع التقنيات الزراعية في المصاطب. أنظمة هيدروليكية بربرية"},
+            {id:25, name:"مزرعة تيمقاد", wilaya:"باتنة", circuit:"الزراعة البيولوجية", color:"#f1c40f", lat:35.5000, lng:6.4500, type:"مزرعة تاريخية/عضوية", difficulty:"سهل", duration:"2-3 ساعات", cost:"200-400 دج", eco_score:9, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Agriculture_Timgad.jpg/640px-Agriculture_Timgad.jpg", desc:"زراعة مستدامة تمارس منذ العصر الروماني. حبوب، بقوليات، agroforesterie"},
+            {id:26, name:"سوق باتنة", wilaya:"باتنة", circuit:"الزراعة البيولوجية", color:"#f1c40f", lat:35.5559, lng:6.1744, type:"سوق تقليدي/نقطة وصول", difficulty:"سهل", duration:"2-4 ساعات", cost:"حسب الشراء", eco_score:7, image:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Batna_vue_g%C3%A9n%C3%A9rale.jpg/640px-Batna_vue_g%C3%A9n%C3%A9rale.jpg", desc:"سوق مغطى مع تتبع blockchain للمنتجات المحلية. لقاء مباشر منتجين-مستهلكين"}
+        ];
+
+        // إنشاء الخريطة
+        var map = L.map('map').setView([35.35, 6.25], 9);
+        
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; CARTO'
+        }).addTo(map);
+
+        var markers = [];
+        var currentFilter = 'all';
+
+        // رسم المسارات
+        var circuits = [
+            {name:"التراث والجيوتاريخ", color:"#e74c3c"},
+            {name:"الطبيعة والإيكوتourism", color:"#3498db"},
+            {name:"ثقافة الشاوية", color:"#2ecc71"},
+            {name:"الكهوف والجيولوجيا", color:"#9b59b6"},
+            {name:"الحمامات والعافية", color:"#e67e22"},
+            {name:"فلك الشليا", color:"#1abc9c"},
+            {name:"الزراعة البيولوجية", color:"#f1c40f"}
+        ];
+        
+        circuits.forEach(function(c) {
+            var circuitSites = allSites.filter(function(s) { return s.circuit === c.name; });
+            var coords = circuitSites.map(function(s) { return [s.lat, s.lng]; });
+            L.polyline(coords, {color: c.color, weight: 3, opacity: 0.6}).addTo(map);
+        });
+
+        // إضافة العلامات
+        allSites.forEach(function(site) {
+            var marker = L.circleMarker([site.lat, site.lng], {
+                radius: 8,
+                fillColor: site.color,
+                color: "#fff",
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.9
+            }).addTo(map);
+            
+            marker.siteId = site.id;
+            
+            var popupContent = '<div style="text-align:right; direction:rtl; max-width:280px;">' +
+                '<img src="' + site.image + '" style="width:100%;height:140px;object-fit:cover;border-radius:8px;margin-bottom:8px;" onerror="this.style.display=\'none\'">' +
+                '<h3 style="margin:0 0 5px;color:#2c3e50;">' + site.name + '</h3>' +
+                '<p style="margin:0 0 8px;font-size:11px;color:#7f8c8d;">' + site.wilaya + ' | ' + site.circuit + '</p>' +
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px;font-size:10px;">' +
+                '<div style="background:#f8f9fa;padding:4px;border-radius:4px;"><i class="fas fa-clock" style="color:#27ae60;"></i> ' + site.duration + '</div>' +
+                '<div style="background:#f8f9fa;padding:4px;border-radius:4px;"><i class="fas fa-mountain" style="color:#27ae60;"></i> ' + site.difficulty + '</div>' +
+                '<div style="background:#f8f9fa;padding:4px;border-radius:4px;"><i class="fas fa-money-bill-wave" style="color:#27ae60;"></i> ' + site.cost + '</div>' +
+                '<div style="background:#f8f9fa;padding:4px;border-radius:4px;"><i class="fas fa-leaf" style="color:#27ae60;"></i> ' + site.eco_score + '/10</div>' +
+                '</div>' +
+                '<p style="margin:0;font-size:11px;color:#555;line-height:1.5;">' + site.desc + '</p>' +
+                '</div>';
+            
+            marker.bindPopup(popupContent);
+            markers.push(marker);
+        });
+
+        // مركز باتنة
+        var hubMarker = L.circleMarker([35.5559, 6.1744], {
+            radius: 14,
+            fillColor: "#27ae60",
+            color: "#fff",
+            weight: 3,
+            fillOpacity: 0.8
+        }).addTo(map);
+        
+        hubMarker.bindPopup('<div style="text-align:center;padding:10px;"><h3 style="color:#27ae60;margin:0;">🎯 باتنة - عاصمة الأوراس</h3><p style="font-size:11px;color:#555;">مركزك اللوجستي والثقافي الذكي<br>26 موقع · 7 مسارات · 3 ولايات</p></div>');
+        
+        // دائرة التأثير
+        L.circle([35.5559, 6.1744], {
+            color: '#27ae60',
+            fillColor: '#27ae60',
+            fillOpacity: 0.03,
+            radius: 50000,
+            weight: 2,
+            dashArray: '5,10'
+        }).addTo(map);
+
+        // بناء قائمة الدليل
+        function renderSites(sitesToRender) {
+            var container = document.getElementById('siteList');
+            container.innerHTML = '';
+            
+            sitesToRender.forEach(function(site) {
+                var card = document.createElement('div');
+                card.className = 'site-card';
+                card.setAttribute('data-id', site.id);
+                card.onclick = function() { focusSite(site.id); };
+                
+                var ecoWidth = site.eco_score * 10;
+                
+                card.innerHTML = 
+                    '<img class="site-img" src="' + site.image + '" alt="' + site.name + '" onerror="this.src=\'https://via.placeholder.com/400x120?text=' + encodeURIComponent(site.name) + '\'">' +
+                    '<div class="site-info">' +
+                    '<div class="site-title">' +
+                    '<span>' + site.name + '</span>' +
+                    '<span class="circuit-tag" style="background:' + site.color + '">' + site.circuit + '</span>' +
+                    '</div>' +
+                    '<div class="site-meta">' +
+                    '<span><i class="fas fa-map-marker-alt"></i> ' + site.wilaya + '</span>' +
+                    '<span><i class="fas fa-clock"></i> ' + site.duration + '</span>' +
+                    '<span><i class="fas fa-mountain"></i> ' + site.difficulty + '</span>' +
+                    '</div>' +
+                    '<div class="site-desc">' + site.desc + '</div>' +
+                    '<div class="site-footer">' +
+                    '<span class="site-cost">💰 ' + site.cost + '</span>' +
+                    '<div class="eco-rating">' +
+                    '<span>🌿 ' + site.eco_score + '/10</span>' +
+                    '<div class="eco-bar"><div class="eco-fill" style="width:' + ecoWidth + '%"></div></div>' +
+                    '</div>' +
+                    '</div>' +
+                    '</div>';
+                
+                container.appendChild(card);
+            });
+        }
+
+        function focusSite(siteId) {
+            var site = allSites.find(function(s) { return s.id === siteId; });
+            if (!site) return;
+            
+            map.setView([site.lat, site.lng], 14);
+            
+            markers.forEach(function(m) {
+                if (m.siteId === siteId) {
+                    m.openPopup();
+                }
+            });
+            
+            document.querySelectorAll('.site-card').forEach(function(c) { c.classList.remove('highlight'); });
+            var card = document.querySelector('.site-card[data-id="' + siteId + '"]');
+            if (card) {
+                card.classList.add('highlight');
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function filterWilaya(wilaya) {
+            currentFilter = wilaya;
+            
+            document.querySelectorAll('.filter-btn').forEach(function(btn) {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            var filtered = wilaya === 'all' ? allSites : allSites.filter(function(s) { return s.wilaya === wilaya; });
+            renderSites(filtered);
+            
+            markers.forEach(function(m) {
+                var site = allSites.find(function(s) { return s.id === m.siteId; });
+                if (wilaya === 'all' || site.wilaya === wilaya) {
+                    m.setStyle({opacity: 1, fillOpacity: 0.9});
+                } else {
+                    m.setStyle({opacity: 0.2, fillOpacity: 0.1});
+                }
+            });
+        }
+
+        // البحث
+        document.getElementById('searchInput').addEventListener('keyup', function() {
+            var query = this.value.toLowerCase();
+            var filtered = allSites.filter(function(s) {
+                return s.name.toLowerCase().includes(query) || 
+                       s.wilaya.toLowerCase().includes(query) ||
+                       s.circuit.toLowerCase().includes(query) ||
+                       s.desc.toLowerCase().includes(query);
+            });
+            renderSites(filtered);
+        });
+
+        // العرض الأولي
+        renderSites(allSites);
+        
+        // مقياس
+        L.control.scale({imperial: false, metric: true, position: 'bottomright'}).addTo(map);
+    </script>
+</body>
+</html>"""
+
+output_path = "/mnt/agents/output/carte_aures_finale.html"
+with open(output_path, "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+print(f"✅ خريطة الأوراس النهائية تم إنشاؤها!")
+print(f"📁 الملف: {output_path}")
+print(f"🗺️ الخريطة + الدليل في نفس الصفحة")
+print(f"📊 26 موقع مع صور وإحداثيات")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

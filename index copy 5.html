@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>خريطة الذكاء الاصطناعي والجيوماتيك للسياحة المستدامة في الأوراس</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', 'Tahoma', Arial, sans-serif; }
+        #map { height: 100vh; width: 100%; }
+
+        .title-panel {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(255,255,255,0.97); padding: 12px 28px;
+            border-radius: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+            z-index: 1000; text-align: center; border: 2px solid #27ae60;
+            max-width: 90%;
+        }
+        .title-panel h2 { margin: 0; color: #2c3e50; font-size: 17px; }
+        .title-panel p { margin: 4px 0 0; color: #7f8c8d; font-size: 11px; }
+
+        .control-panel {
+            position: absolute; top: 80px; right: 20px;
+            background: rgba(255,255,255,0.97); padding: 15px;
+            border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 1000; width: 320px; border: 1px solid #ddd;
+            max-height: 85vh; overflow-y: auto;
+        }
+        .control-panel h3 { margin: 0 0 12px; color: #2c3e50; font-size: 14px; text-align: center; border-bottom: 2px solid #27ae60; padding-bottom: 8px; }
+
+        .layer-toggle { display: flex; align-items: center; margin-bottom: 8px; padding: 6px; border-radius: 6px; transition: background 0.2s; cursor: pointer; }
+        .layer-toggle:hover { background: #f0f0f0; }
+        .layer-toggle input { margin-left: 8px; cursor: pointer; }
+        .layer-icon { width: 20px; height: 20px; border-radius: 50%; margin-left: 8px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: white; }
+        .layer-label { font-size: 12px; color: #2c3e50; }
+
+        .eco-badge { background: linear-gradient(135deg, #27ae60, #2ecc71); color: white; padding: 2px 8px; border-radius: 12px; font-size: 10px; margin-right: 5px; }
+        .ia-badge { background: linear-gradient(135deg, #8e44ad, #9b59b6); color: white; padding: 2px 8px; border-radius: 12px; font-size: 10px; margin-right: 5px; }
+
+        .info-box {
+            position: absolute; bottom: 30px; left: 30px;
+            background: rgba(255,255,255,0.97); padding: 15px;
+            border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 1000; width: 280px; border: 2px solid #27ae60;
+        }
+        .info-box h4 { margin: 0 0 10px; color: #27ae60; font-size: 14px; }
+        .info-box .metric { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 11px; padding: 4px 0; border-bottom: 1px dashed #eee; }
+        .info-box .metric-value { font-weight: bold; color: #2c3e50; }
+
+        .rich-popup { font-family: 'Segoe UI', Arial; max-width: 340px; direction: rtl; text-align: right; }
+        .rich-popup .popup-image { width: 100%; height: 160px; object-fit: cover; border-radius: 8px 8px 0 0; margin-bottom: 0; display: block; }
+        .rich-popup .popup-body { padding: 12px 15px; background: white; }
+        .rich-popup .popup-body h4 { margin: 0 0 8px; color: #2c3e50; font-size: 15px; }
+        .rich-popup .popup-body p { margin: 0 0 8px; font-size: 12px; color: #555; line-height: 1.5; }
+        .rich-popup .popup-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .rich-popup .meta-tag { background: #ecf0f1; padding: 3px 8px; border-radius: 12px; font-size: 10px; color: #555; }
+        .rich-popup .eco-tag { background: #27ae60; color: white; }
+        .rich-popup .ia-tag { background: #8e44ad; color: white; }
+
+        .legend-custom { background: white; padding: 10px; border-radius: 8px; line-height: 1.8; }
+        .legend-custom i { width: 18px; text-align: center; margin-left: 5px; }
+
+        .pulse-marker {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: rgba(39, 174, 96, 0.3);
+            border: 3px solid #27ae60;
+            display: flex; align-items: center; justify-content: center;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(39, 174, 96, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 15px rgba(39, 174, 96, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(39, 174, 96, 0); }
+        }
+
+        .custom-div-icon { background: transparent; border: none; }
+
+        /* Scrollbar */
+        .control-panel::-webkit-scrollbar { width: 6px; }
+        .control-panel::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 3px; }
+        .control-panel::-webkit-scrollbar-thumb { background: #27ae60; border-radius: 3px; }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div class="title-panel">
+        <h2>🗺️ خريطة الذكاء الاصطناعي والجيوماتيك للسياحة المستدامة في الأوراس</h2>
+        <p>ولايات باتنة · بسكرة · خنشلة | تطوير سياحي ذكي ومستدام</p>
+    </div>
+
+    <div class="control-panel">
+        <h3>🎛️ طبقات الخريطة الذكية</h3>
+
+        <div class="layer-toggle" onclick="toggleLayer('circuits')">
+            <input type="checkbox" id="check-circuits" checked onchange="toggleLayer('circuits')">
+            <div class="layer-icon" style="background: #e74c3c;"><i class="fas fa-route"></i></div>
+            <span class="layer-label">المسارات السياحية السبعة (7 Circuits)</span>
+        </div>
+
+        <div class="layer-toggle" onclick="toggleLayer('eco')">
+            <input type="checkbox" id="check-eco" checked onchange="toggleLayer('eco')">
+            <div class="layer-icon" style="background: #27ae60;"><i class="fas fa-leaf"></i></div>
+            <span class="layer-label">المناطق البيئية الحساسة <span class="eco-badge">حماية</span></span>
+        </div>
+
+        <div class="layer-toggle" onclick="toggleLayer('capacity')">
+            <input type="checkbox" id="check-capacity" checked onchange="toggleLayer('capacity')">
+            <div class="layer-icon" style="background: #f39c12;"><i class="fas fa-users"></i></div>
+            <span class="layer-label">سعة الاستيعاب السياحي <span class="ia-badge">IA</span></span>
+        </div>
+
+        <div class="layer-toggle" onclick="toggleLayer('green')">
+            <input type="checkbox" id="check-green" checked onchange="toggleLayer('green')">
+            <div class="layer-icon" style="background: #2ecc71;"><i class="fas fa-hotel"></i></div>
+            <span class="layer-label">الإقامات والخدمات الخضراء</span>
+        </div>
+
+        <div class="layer-toggle" onclick="toggleLayer('transport')">
+            <input type="checkbox" id="check-transport" checked onchange="toggleLayer('transport')">
+            <div class="layer-icon" style="background: #3498db;"><i class="fas fa-bicycle"></i></div>
+            <span class="layer-label">نقل مستدام وشبكات الطرق</span>
+        </div>
+
+        <div class="layer-toggle" onclick="toggleLayer('water')">
+            <input type="checkbox" id="check-water" checked onchange="toggleLayer('water')">
+            <div class="layer-icon" style="background: #1abc9c;"><i class="fas fa-tint"></i></div>
+            <span class="layer-label">الموارد المائية والعيون</span>
+        </div>
+
+        <div class="layer-toggle" onclick="toggleLayer('agro')">
+            <input type="checkbox" id="check-agro" checked onchange="toggleLayer('agro')">
+            <div class="layer-icon" style="background: #f1c40f;"><i class="fas fa-seedling"></i></div>
+            <span class="layer-label">المناطق الفلاحية العضوية</span>
+        </div>
+
+        <div class="layer-toggle" onclick="toggleLayer('heritage')">
+            <input type="checkbox" id="check-heritage" checked onchange="toggleLayer('heritage')">
+            <div class="layer-icon" style="background: #9b59b6;"><i class="fas fa-landmark"></i></div>
+            <span class="layer-label">المواقع التراثية والثقافية</span>
+        </div>
+
+        <hr style="margin: 12px 0; border-color: #eee;">
+        <p style="font-size: 10px; color: #7f8c8d; text-align: center; margin: 0;">
+            <i class="fas fa-info-circle"></i> اضغط على أي طبقة لإظهارها/إخفائها<br>
+            <i class="fas fa-mouse-pointer"></i> اضغط على أي موقع للتفاصيل والصور
+        </p>
+    </div>
+
+    <div class="info-box">
+        <h4>📊 مؤشرات السياحة المستدامة</h4>
+        <div class="metric"><span>🌿 المناطق المحمية</span><span class="metric-value">8</span></div>
+        <div class="metric"><span>🏨 إقامات خضراء</span><span class="metric-value">12</span></div>
+        <div class="metric"><span>💧 نقاط المياه</span><span class="metric-value">15</span></div>
+        <div class="metric"><span>🚴 مسارات دراجات</span><span class="metric-value">45 كم</span></div>
+        <div class="metric"><span>⚡ محطات شحن</span><span class="metric-value">6</span></div>
+        <div class="metric"><span>🎯 سعة يومية (IA)</span><span class="metric-value">2500 سائح</span></div>
+        <hr style="margin: 8px 0;">
+        <div class="metric"><span>🌍 انبعاثات CO₂/سائح</span><span class="metric-value" style="color:#27ae60;">-40%</span></div>
+    </div>
+
+    <div id="map"></div>
+
+    <script>
+        var map = L.map('map').setView([35.35, 6.25], 9);
+
+        var baseLayers = {
+            "خريطة فاتحة": L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO' }),
+            "قمر صناعي": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '&copy; Esri' }),
+            "خريطة تضاريس": L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenTopoMap' })
+        };
+        baseLayers["خريطة فاتحة"].addTo(map);
+        L.control.layers(baseLayers).addTo(map);
+
+        // ===== الطبقة 1: المسارات السياحية =====
+        var circuitsLayer = L.layerGroup();
+        var circuitColors = ["#e74c3c", "#3498db", "#2ecc71", "#9b59b6", "#e67e22", "#1abc9c", "#f1c40f"];
+
+        var circuitsData = [
+            { name: "التراث والجيوتاريخ", coords: [[34.85,5.7333],[35.2206,5.7067],[35.4842,6.4676],[35.6286,6.2644],[35.5559,6.1744]] },
+            { name: "الطبيعة والإيكوتourism", coords: [[35.0644,6.3056],[35.08,6.32],[35.3167,6.6333],[35.3,6.65],[35.4833,6.2667]] },
+            { name: "ثقافة الشاوية", coords: [[35.4167,7.1333],[35.5333,6.3333],[35.45,6.75],[35.3767,6.3],[35.5559,6.1744]] },
+            { name: "الكهوف والجيولوجيا", coords: [[35.55,6.25],[35.4164,7.1367],[35.4,7.15],[35.32,6.64],[35.5559,6.1744]] },
+            { name: "الحمامات والعافية", coords: [[35.4167,7.1333],[35.4164,7.1367],[35.42,7.14],[35.35,7.2],[35.4167,7.1333]] },
+            { name: "فلك الشليا", coords: [[35.45,6.75],[35.3167,6.6333],[35.31,6.62],[35.4,6.8],[35.45,6.75]] },
+            { name: "الزراعة البيولوجية", coords: [[34.85,5.7333],[35.2167,5.6167],[35.5,6.4],[35.5,6.45],[35.5559,6.1744]] }
+        ];
+
+        circuitsData.forEach(function(c, i) {
+            L.polyline(c.coords, { color: circuitColors[i], weight: 4, opacity: 0.7 }).addTo(circuitsLayer)
+             .bindPopup("<b>" + c.name + "</b>");
+        });
+        circuitsLayer.addTo(map);
+
+        // ===== الطبقة 2: المناطق البيئية الحساسة =====
+        var ecoLayer = L.layerGroup();
+        var ecoZones = [
+            { center: [35.3167, 6.6333], radius: 8000, name: "محمية جبل الشليا", desc: "منطقة محمية - غابات الأرز والغزلان", color: "#27ae60" },
+            { center: [35.0644, 6.3056], radius: 5000, name: "محمية شعاب الغوفي", desc: "تنوع بيولوجي فريد - منع البناء", color: "#27ae60" },
+            { center: [35.4842, 6.4676], radius: 6000, name: "منطقة تيمقاد الأثرية", desc: "موقع يونسكو - حماية أثرية", color: "#e74c3c" },
+            { center: [35.4164, 7.1367], radius: 4000, name: "محمية حمام الصالحين", desc: "حماية الترافرتينات الجيولوجية", color: "#27ae60" },
+            { center: [35.2206, 5.7067], radius: 4500, name: "محمية القنطرة", desc: "منع التلوث البصري والضوضائي", color: "#27ae60" },
+            { center: [35.45, 6.75], radius: 7000, name: "محمية بوحمامة الفلكية", desc: "منطقة خالية من التلوث الضوئي", color: "#1abc9c" },
+            { center: [35.55, 6.25], radius: 5000, name: "محمية جبل محمل", desc: "تضاريس كارستية حساسة", color: "#9b59b6" },
+            { center: [34.85, 5.7333], radius: 10000, name: "واحات بسكرة", desc: "حماية النخيل والمياه الجوفية", color: "#27ae60" }
+        ];
+
+        ecoZones.forEach(function(z) {
+            L.circle(z.center, {
+                color: z.color, fillColor: z.color, fillOpacity: 0.15,
+                radius: z.radius, weight: 2, dashArray: '5,8'
+            }).addTo(ecoLayer).bindPopup("<b>" + z.name + "</b><br>" + z.desc + "<br><span style='color:#27ae60'>🌿 منطقة حساسة - يخضع للتنظيم الذكي</span>");
+        });
+        ecoLayer.addTo(map);
+
+        // ===== الطبقة 3: سعة الاستيعاب (IA) =====
+        var capacityLayer = L.layerGroup();
+        var capacityData = [
+            { center: [35.4842, 6.4676], radius: 6000, cap: 500, color: "#f39c12", name: "تيمقاد", status: "متوسط الضغط" },
+            { center: [35.0644, 6.3056], radius: 5000, cap: 300, color: "#e74c3c", name: "الغوفي", status: "ضغط عالٍ - يحتاج تنظيم" },
+            { center: [35.4164, 7.1367], radius: 4000, cap: 800, color: "#27ae60", name: "حمام الصالحين", status: "سعة متوفرة" },
+            { center: [35.3167, 6.6333], radius: 8000, cap: 200, color: "#e74c3c", name: "جبل الشليا", status: "ضغط عالٍ جداً - حجز إلزامي" },
+            { center: [35.5559, 6.1744], radius: 7000, cap: 1000, color: "#27ae60", name: "باتنة", status: "سعة كبيرة" },
+            { center: [35.45, 6.75], radius: 7000, cap: 150, color: "#27ae60", name: "بوحمامة", status: "سعة محدودة - تسجيل مسبق" }
+        ];
+
+        capacityData.forEach(function(c) {
+            L.circle(c.center, {
+                color: c.color, fillColor: c.color, fillOpacity: 0.1,
+                radius: c.radius, weight: 3
+            }).addTo(capacityLayer).bindPopup(
+                "<b>📊 سعة الاستيعاب: " + c.name + "</b><br>" +
+                "السعة اليومية: " + c.cap + " سائح<br>" +
+                "الحالة: " + c.status + "<br>" +
+                "<span style='color:#8e44ad'>🤖 يتم تحديث البيانات تلقائياً عبر الذكاء الاصطناعي</span>"
+            );
+        });
+        capacityLayer.addTo(map);
+
+        // ===== الطبقة 4: الإقامات والخدمات الخضراء =====
+        var greenLayer = L.layerGroup();
+        var greenStays = [
+            { coords: [35.5559, 6.1744], name: "إيكولودج باتنة", type: "فندق بيئي", icon: "fa-hotel", color: "#2ecc71" },
+            { coords: [35.56, 6.18], name: "مركز المعلومات السياحية", type: "معلومات + IoT", icon: "fa-info-circle", color: "#3498db" },
+            { coords: [35.4167, 7.1333], name: "محطة العافية خنشلة", type: "سبا طبيعي", icon: "fa-spa", color: "#e67e22" },
+            { coords: [35.0644, 6.3056], name: "مخيم الغوفي الإيكولوجي", type: "تخييم مستدام", icon: "fa-campground", color: "#27ae60" },
+            { coords: [35.3167, 6.6333], name: "كوخ الشليا الجبلي", type: "إقامة تقليدية", icon: "fa-home", color: "#8e44ad" },
+            { coords: [34.85, 5.7333], name: "رياض الواحة بسكرة", type: "ضيافة تقليدية", icon: "fa-bed", color: "#f39c12" },
+            { coords: [35.45, 6.75], name: "بيت الضيافة بوحمامة", type: "إقامة عائلية", icon: "fa-users", color: "#1abc9c" },
+            { coords: [35.4842, 6.4676], name: "مطعم تراثي تيمقاد", type: "مطبخ محلي", icon: "fa-utensils", color: "#e74c3c" },
+            { coords: [35.5333, 6.3333], name: "سوق باغاي الأسبوعي", type: "سوق تقليدي", icon: "fa-shopping-basket", color: "#f1c40f" },
+            { coords: [35.2206, 5.7067], name: "استراحة القنطرة", type: "استراحة بيئية", icon: "fa-coffee", color: "#2ecc71" },
+            { coords: [35.3767, 6.3], name: "ورشة الحرف عين التوتة", type: "صناعة تقليدية", icon: "fa-paint-brush", color: "#9b59b6" },
+            { coords: [35.5, 6.4], name: "مزرعة العائلة الدشرة", type: "سياحة فلاحية", icon: "fa-tractor", color: "#27ae60" }
+        ];
+
+        greenStays.forEach(function(s) {
+            var icon = L.divIcon({
+                className: 'custom-div-icon',
+                html: '<div style="background: ' + s.color + '; color: white; border: 2px solid white; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"><i class="fas ' + s.icon + '" style="font-size: 11px;"></i></div>',
+                iconSize: [26, 26], iconAnchor: [13, 13]
+            });
+            L.marker(s.coords, {icon: icon}).addTo(greenLayer)
+             .bindPopup("<b>🌿 " + s.name + "</b><br>نوع: " + s.type + "<br><span style='color:#27ae60'>✓ معتمد للسياحة المستدامة</span>");
+        });
+        greenLayer.addTo(map);
+
+        // ===== الطبقة 5: النقل المستدام =====
+        var transportLayer = L.layerGroup();
+
+        // مسارات الدراجات
+        var bikeRoutes = [
+            [[35.5559,6.1744],[35.5,6.3],[35.4833,6.2667]], // باتنة - تازولت
+            [[35.4833,6.2667],[35.4842,6.4676]], // تازولت - تيمقاد
+            [[35.5559,6.1744],[35.55,6.25],[35.5333,6.3333]], // باتنة - باغاي
+            [[35.4167,7.1333],[35.4164,7.1367],[35.42,7.14]], // خنشلة - حمام
+            [[35.0644,6.3056],[35.08,6.32],[35.1,6.35]] // الغوفي
+        ];
+        bikeRoutes.forEach(function(r) {
+            L.polyline(r, { color: "#3498db", weight: 3, dashArray: '8,6', opacity: 0.8 }).addTo(transportLayer)
+             .bindPopup("🚴 مسار دراجات هوائية مستدام");
+        });
+
+        // محطات شحن
+        var chargingStations = [
+            { coords: [35.5559, 6.1744], name: "محطة شحن باتنة المركزية" },
+            { coords: [35.4842, 6.4676], name: "محطة شحن تيمقاد" },
+            { coords: [35.4167, 7.1333], name: "محطة شحن خنشلة" },
+            { coords: [34.85, 5.7333], name: "محطة شحن بسكرة" },
+            { coords: [35.0644, 6.3056], name: "محطة شحن الغوفي" },
+            { coords: [35.3167, 6.6333], name: "محطة شحن الشليا" }
+        ];
+        chargingStations.forEach(function(s) {
+            L.circleMarker(s.coords, { radius: 6, fillColor: "#3498db", color: "#fff", weight: 2, fillOpacity: 0.9 })
+             .addTo(transportLayer).bindPopup("⚡ " + s.name + "<br><span style='color:#3498db'>🚗 مركبات كهربائية + دراجات</span>");
+        });
+        transportLayer.addTo(map);
+
+        // ===== الطبقة 6: الموارد المائية =====
+        var waterLayer = L.layerGroup();
+        var waterPoints = [
+            { coords: [35.4164, 7.1367], name: "عيون حمام الصالحين", temp: "70°C", type: "مياه كبريتية" },
+            { coords: [35.35, 7.2], name: "عين بابوش", temp: "22°C", type: "مياه معدنية" },
+            { coords: [35.08, 6.32], name: "وادي الغوفي", temp: "18°C", type: "مياه سطحية" },
+            { coords: [34.85, 5.7333], name: "واحات بسكرة", temp: "20°C", type: "مياه جوفية" },
+            { coords: [35.5, 6.4], name: "عيون الدشرة", temp: "15°C", type: "ينابيع جبلية" },
+            { coords: [35.32, 6.64], name: "ينابيع الشليا", temp: "12°C", type: "مياه جبلية" },
+            { coords: [35.55, 6.25], name: "عيون محمل", temp: "16°C", type: "مياه كارستية" },
+            { coords: [35.22, 5.71], name: "وادي القنطرة", temp: "19°C", type: "وادي موسمي" },
+            { coords: [35.45, 6.75], name: "عيون بوحمامة", temp: "14°C", type: "مياه جبلية" },
+            { coords: [35.5, 6.45], name: "سد تيمقاد", temp: "-", type: "بحيرة صناعية" },
+            { coords: [35.42, 7.14], name: "عيون خنشلة", temp: "21°C", type: "مياه حرارية" },
+            { coords: [35.2167, 5.6167], name: "بئر العوتاية", temp: "23°C", type: "مياه فلاحية" },
+            { coords: [35.6286, 6.2644], name: "عيون مدراسن", temp: "17°C", type: "مياه أثرية" },
+            { coords: [35.3767, 6.3], name: "عين التوتة", temp: "18°C", type: "مياه محلية" },
+            { coords: [35.4833, 6.2667], name: "قناة رومانية", temp: "-", type: "أثري" }
+        ];
+
+        waterPoints.forEach(function(w) {
+            L.circleMarker(w.coords, { radius: 5, fillColor: "#1abc9c", color: "#fff", weight: 1.5, fillOpacity: 0.85 })
+             .addTo(waterLayer).bindPopup("💧 <b>" + w.name + "</b><br>النوع: " + w.type + "<br>الحرارة: " + w.temp + "<br><span style='color:#1abc9c'>📡 مراقبة IoT للجودة</span>");
+        });
+        waterLayer.addTo(map);
+
+        // ===== الطبقة 7: المناطق الفلاحية العضوية =====
+        var agroLayer = L.layerGroup();
+        var agroZones = [
+            { center: [34.85, 5.7333], radius: 8000, name: "واحات التمر العضوي", product: "دقلة نور" },
+            { center: [35.2167, 5.6167], radius: 5000, name: "مزارع العوتاية", product: "حبوب وخضروات" },
+            { center: [35.5, 6.4], radius: 6000, name: "مرتفعات الدشرة", product: "أشجار مثمرة" },
+            { center: [35.5, 6.45], radius: 5000, name: "سهول تيمقاد", product: "قمح وشعير" },
+            { center: [35.45, 6.75], radius: 7000, name: "بوحمامة الزراعية", product: "زيتون وخضروات" },
+            { center: [35.32, 6.64], radius: 9000, name: "مرتفعات الشليا", product: "أعشاب جبلية" }
+        ];
+
+        agroZones.forEach(function(a) {
+            L.circle(a.center, {
+                color: "#f1c40f", fillColor: "#f1c40f", fillOpacity: 0.12,
+                radius: a.radius, weight: 2, dashArray: '4,6'
+            }).addTo(agroLayer).bindPopup(
+                "🌾 <b>" + a.name + "</b><br>الإنتاج: " + a.product + "<br><span style='color:#f1c40f'>✓ زراعة عضوية معتمدة</span>"
+            );
+        });
+        agroLayer.addTo(map);
+
+        // ===== الطبقة 8: المواقع التراثية =====
+        var heritageLayer = L.layerGroup();
+        var heritageSites = [
+            { coords: [35.4842, 6.4676], name: "تيمقاد", type: "يونسكو", icon: "fa-university" },
+            { coords: [35.6286, 6.2644], name: "مدراسن", type: "نوميدي", icon: "fa-monument" },
+            { coords: [35.4833, 6.2667], name: "تازولت", type: "روماني", icon: "fa-landmark" },
+            { coords: [35.5333, 6.3333], name: "باغاي", type: "بيزنطي", icon: "fa-chess-rook" },
+            { coords: [35.4164, 7.1367], name: "حمام الصالحين", type: "روماني", icon: "fa-bath" },
+            { coords: [35.2206, 5.7067], name: "القنطرة", type: "تاريخي", icon: "fa-bridge" },
+            { coords: [35.0644, 6.3056], name: "الغوفي", type: "تروغلوديت", icon: "fa-mountain" },
+            { coords: [35.45, 6.75], name: "الدشر", type: "بربري", icon: "fa-home" }
+        ];
+
+        heritageSites.forEach(function(h) {
+            var icon = L.divIcon({
+                className: 'custom-div-icon',
+                html: '<div style="background: #9b59b6; color: white; border: 2px solid white; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.3);"><i class="fas ' + h.icon + '" style="font-size: 10px;"></i></div>',
+                iconSize: [24, 24], iconAnchor: [12, 12]
+            });
+            L.marker(h.coords, {icon: icon}).addTo(heritageLayer)
+             .bindPopup("🏛️ <b>" + h.name + "</b><br>النوع: " + h.type + "<br><span style='color:#9b59b6'>📱 QR Code + AR متاح</span>");
+        });
+        heritageLayer.addTo(map);
+
+        // ===== مركز باتنة النابض =====
+        var batnaIcon = L.divIcon({
+            className: 'custom-div-icon',
+            html: '<div class="pulse-marker"><i class="fas fa-star" style="color: white; font-size: 14px;"></i></div>',
+            iconSize: [36, 36], iconAnchor: [18, 18]
+        });
+        L.marker([35.5559, 6.1744], {icon: batnaIcon, zIndexOffset: 1000}).addTo(map)
+         .bindPopup(
+            '<div class="rich-popup">' +
+            '<div style="background: linear-gradient(135deg, #27ae60, #2ecc71); color: white; padding: 12px 15px; border-radius: 8px 8px 0 0;">' +
+            '<h4 style="margin:0; color:white; text-align:center;">🎯 باتنة - عاصمة الأوراس</h4>' +
+            '</div>' +
+            '<div class="popup-body">' +
+            '<p><b>🎯 التحدي:</b> إعادة إحياء السياحة المتدهورة</p>' +
+            '<p><b>🏛️ الدور:</b> مركز استخباراتي سياحي ذكي</p>' +
+            '<p><b>💻 التقنيات:</b> الذكاء الاصطناعي + الجيوماتيك + إنترنت الأشياء</p>' +
+            '<p><b>📊 البيانات:</b> 32 موقع · 3 ولايات · 7 مسارات · 8 محميات</p>' +
+            '<div class="popup-meta" style="justify-content:center;">' +
+            '<span class="meta-tag eco-tag">🌿 مستدام</span>' +
+            '<span class="meta-tag ia-tag">🤖 ذكي</span>' +
+            '</div>' +
+            '</div>' +
+            '</div>'
+         , {maxWidth: 320});
+
+        // دوائر التأثير
+        L.circle([35.5559, 6.1744], {
+            color: '#27ae60', fillColor: '#27ae60', fillOpacity: 0.03,
+            radius: 50000, weight: 2, dashArray: '5, 10'
+        }).addTo(map).bindPopup("دائرة التأثير السياحي لباتنة (50 كم)");
+
+        // التحكم في الطبقات
+        var layers = {
+            'circuits': circuitsLayer,
+            'eco': ecoLayer,
+            'capacity': capacityLayer,
+            'green': greenLayer,
+            'transport': transportLayer,
+            'water': waterLayer,
+            'agro': agroLayer,
+            'heritage': heritageLayer
+        };
+
+        function toggleLayer(name) {
+            var checkbox = document.getElementById('check-' + name);
+            if (checkbox.checked) {
+                map.addLayer(layers[name]);
+            } else {
+                map.removeLayer(layers[name]);
+            }
+        }
+
+        // إضافة مقياس
+        L.control.scale({imperial: false, metric: true, position: 'bottomright'}).addTo(map);
+
+        // CSS للتسمية
+        var style = document.createElement('style');
+        style.innerHTML = '.batna-label { background: #27ae60; color: white; border: none; padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; }';
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
